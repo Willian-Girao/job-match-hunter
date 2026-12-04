@@ -2,7 +2,9 @@
 
 > An end-to-end LLM application that compares a candidate's CV with a job posting and returns a structured assessment of how well the two match.
 
-**Status:** first deployment in progress.
+**Status:** deployment of V1 completed.
+
+> Access the live system on [www.jobmatchhunter.com](https://www.jobmatchhunter.com).
 
 Job Match Hunter is a portfolio project built to explore how to design, evaluate, and ship a production-oriented AI system rather than only prototype an LLM prompt. A user uploads a CV as a PDF, provides a job-posting URL, and receives:
 
