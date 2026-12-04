@@ -1,0 +1,25 @@
+# Exclude everything unless explicitly included below.
+**
+
+# Dependency metadata and project README.
+!pyproject.toml
+!uv.lock
+!README.md
+
+# Backend application.
+!app/
+!app/**
+
+# Frontend application.
+!frontend/
+!frontend/**
+
+# Shared Python package, including prompts and schemas.
+!src/
+!src/**
+
+# Exclude generated files and secrets within included directories.
+**/__pycache__/
+**/*.pyc
+**/.env
+**/.env.*

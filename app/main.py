@@ -10,7 +10,7 @@ from job_match_hunter.ingestion import pdf_bytes_to_string, txt_to_string, json_
 from job_match_hunter.clients.llm_client import LLMClient
 from job_match_hunter.error_logging import log_error
 from job_match_hunter.output_processing import calculate_match_percentage
-from config import MATCH_PROMPT_PATH, MATCH_SCHEMA_PATH, MODEL_ID
+from .config import MATCH_PROMPT_PATH, MATCH_SCHEMA_PATH, MODEL_ID
 
 # --- Constants ---
 llm_client = LLMClient(
@@ -25,6 +25,11 @@ llm_client = LLMClient(
 
 # --- FastAPI App ---
 app = FastAPI()
+
+HttpsUrl = Annotated[
+    HttpUrl,
+    UrlConstraints(allowed_schemes=["https"]),
+] # More on URL validation and constraints: https://pydantic.dev/docs/validation/latest/api/pydantic/networks/
 
 # --- Pydantic Models ---
 class PredictionResponse(BaseModel):
@@ -51,11 +56,6 @@ class PredictionRequest(BaseModel):
 
 class CVTextResponse(BaseModel):
     text: str
-
-HttpsUrl = Annotated[
-    HttpUrl,
-    UrlConstraints(allowed_schemes=["https"]),
-] # More on URL validation and constraints: https://pydantic.dev/docs/validation/latest/api/pydantic/networks/
 
 # --- Error handlers ---
 @app.exception_handler(Exception)
@@ -122,6 +122,10 @@ async def url_error_handler(
 @app.get("/")
 async def root():
     return {"message": "I'm alive!"}
+
+@app.get("/health")
+async def health():
+    return {"status": "ok"}
 
 @app.post("/extract-cv", response_model=CVTextResponse)
 def extract_cv(cv_file: Annotated[UploadFile, File()]) -> CVTextResponse:

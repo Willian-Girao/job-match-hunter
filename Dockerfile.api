@@ -1,0 +1,35 @@
+# Provides Linux and Python 3.14, matching the project’s Python requirement.
+FROM python:3.14-slim
+
+# Copy uv into the image.
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+# All subsequent relative paths use this directory.
+WORKDIR /app
+
+# Configure Python, uv, and the executable search path.
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    UV_LINK_MODE=copy \
+    PATH="/app/.venv/bin:$PATH"
+
+# Copy dependency metadata and application files.
+COPY pyproject.toml uv.lock README.md ./
+COPY src/ ./src/
+COPY app/ ./app/
+
+# Install locked dependencies and the project.
+# Do not install development dependencies such as pytest.
+RUN uv sync --locked --no-dev --no-editable
+
+# Run the application as an ordinary user.
+RUN useradd --create-home appuser
+USER appuser
+
+# Document the port used by the API.
+EXPOSE 8000
+
+# Specifies the command executed when a container starts.
+# `0.0.0.0` lets the server receive traffic through the container’s network interface.
+# Start the API.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -1,0 +1,51 @@
+services:
+  api:
+    image: job-match-hunter-api:local
+
+    build:
+      context: . # Build using files from the repository root, filtered by `.dockerignore`.
+      dockerfile: Dockerfile.api # Select which Dockerfile to use.
+
+    # Local development only: pass backend configuration from .env.
+    # Pass variables from local .env to the backend container.
+    env_file:
+      - .env
+
+    ports:
+      - "127.0.0.1:8000:8000"
+
+    restart: unless-stopped
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  frontend:
+    image: job-match-hunter-frontend:local
+
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+
+    # Explicitly set the frontend container’s variables.
+    environment:
+      API_BASE_URL: http://api:8000
+
+    # Make a container port accessible through my computer.
+    ports:
+      - "127.0.0.1:8501:8501"
+
+    # Wait for the API health check before starting the frontend.
+    depends_on:
+      api:
+        condition: service_healthy
+
+    # Restart a container after it exits, unless it's deliberately stopped.
+    restart: unless-stopped
