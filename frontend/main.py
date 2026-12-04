@@ -4,6 +4,12 @@ import hashlib
 from html import escape
 from typing import Any
 import plotly.express as px
+from dotenv import load_dotenv
+import os
+
+load_dotenv()
+
+API_BASE_URL = os.environ["API_BASE_URL"].rstrip("/")
 
 st.set_page_config(page_title="Job Match Hunter", layout="wide")
 st.title("Job Match Hunter")
@@ -98,7 +104,7 @@ def render_prediction(result: dict[str, Any]) -> None:
     jd_requirements = result.get("jd_requirements") or []
 
     # Row 1: bordered outer grid with two borderless, vertically centered columns.
-    st.caption("The match score is calculated by dividing the number of requirements met by the CV by the total number of mandatory and uncategorized requirements in the job description (JD).")
+    st.caption("The match score is calculated by dividing the number of requirements met by the CV by the total number of requirements in the job description (JD).")
 
     with st.container(border=True):
         score_column, chart_column = st.columns(
@@ -195,7 +201,7 @@ if submitted:
                 # Extract only if this PDF has not been processed in this session.
                 if cv_hash not in cv_cache:
                     extraction_response = requests.post(
-                        "http://127.0.0.1:8000/extract-cv",
+                        f"{API_BASE_URL}/extract-cv",
                         files={
                             "cv_file": (
                                 uploaded_cv.name,
@@ -212,7 +218,7 @@ if submitted:
 
                 # Every prediction uses the previously extracted text.
                 response = requests.post(
-                    "http://127.0.0.1:8000/predict",
+                    f"{API_BASE_URL}/predict",
                     json={
                         "cv_text": cv_cache[cv_hash],
                         "jd_url": jd_url,
