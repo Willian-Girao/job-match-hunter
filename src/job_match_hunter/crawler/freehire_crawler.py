@@ -7,7 +7,7 @@ def search_jobs(
     search_term: str,
     timeout: int = 30,
     limit: int = 100
-):
+) -> None:
     """
 
     The documentation for the freehire API can be found at https://github.com/strelov1/freehire#api.

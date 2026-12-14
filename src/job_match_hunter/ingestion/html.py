@@ -111,3 +111,63 @@ def html_to_string(url: str, timeout: int = 30, min_len: int=500) -> str:
         raise ValueError("No text could be extracted from the URL.")
 
     return text
+
+def crawler_html_parser(html: str) -> str:
+    """
+    Convert HTML into plain text while preserving paragraph breaks,
+    section headings, and bullet points.
+
+    Remove non-content elements and normalize excessive whitespace.
+    """
+
+    soup = BeautifulSoup(html, features="html.parser")
+
+    # Remove elements that do not contribute to the visible text.
+    for element in soup.find_all([
+        "script", "style", "noscript", "svg", "iframe", "template"
+    ]):
+        element.decompose()
+
+    # Separate block-level elements with newlines.
+    for element in soup.find_all([
+        "p", "div", "section", "article", "header", "footer",
+        "blockquote", "ul", "ol", "dl", "dt", "dd", "tr",
+        "address", "main", "aside", "figure", "figcaption",
+    ]):
+        element.insert_before("\n")
+        element.insert_after("\n")
+
+    # Separate explicit section headings with blank lines.
+    for element in soup.find_all(["h1", "h2", "h3", "h4", "h5", "h6"]):
+        element.insert_before("\n\n")
+        element.insert_after("\n\n")
+
+    # Convert explicit HTML line breaks into newlines.
+    for element in soup.find_all(["br", "hr"]):
+        element.replace_with("\n")
+
+    # Put each list item on its own line with a bullet point.
+    for element in soup.find_all("li"):
+        element.insert_before("- ")
+        element.insert_after("\n")
+
+    # Separate table cells.
+    for element in soup.find_all(["td", "th"]):
+        element.insert_after(" ")
+
+    # Extract plain text.
+    text = soup.get_text()
+
+    # Normalize horizontal whitespace, including non-breaking spaces.
+    text = re.sub(r"[^\S\n]+", " ", text)
+
+    # Remove whitespace around newlines.
+    text = re.sub(r" *\n *", "\n", text)
+
+    # Keep bullet points attached to their corresponding text.
+    text = re.sub(r"(?m)^-\n+", "- ", text)
+
+    # Limit consecutive newlines to two.
+    text = re.sub(r"\n{3,}", "\n\n", text)
+
+    return text.strip()
