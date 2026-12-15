@@ -4,25 +4,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-def run_jobsearchapi_crawler(query: str) -> None:
-    """
-    """
-    from .jobsearchapi_crawler import search_jobs
-
-    # Create database table.
-
-    _create_db_table()
-
-    # Crawl through the API and filter viable job descriptions.
-
-    db_entries = search_jobs(query=query)
-
-    # Insert found job descriptions in the database table.
-    
-    print("> inserting processed results to database...")
-    _insert_into_table(db_entries)
-
-def _create_db_table() -> None:
+def create_table_4_crawler() -> None:
     """Creates the table in Supabase that holds the raw
     data gathered by the crawler.
 
@@ -48,7 +30,7 @@ def _create_db_table() -> None:
             ALTER TABLE job_descriptions_crawler ENABLE ROW LEVEL SECURITY;
         """)
 
-def _insert_into_table(db_entries):
+def insert_into_table_crawler(db_entries):
     """Inserts data gathered by the crawler into the raw
     dataset table.
 
@@ -57,7 +39,10 @@ def _insert_into_table(db_entries):
     https://www.psycopg.org/psycopg3/docs/api/cursors.html#psycopg.Cursor.rowcount
     https://www.postgresql.org/docs/current/sql-insert.html#SQL-ON-CONFLICT
     """
-    with psycopg.connect(os.environ["SUPABASE_DB_URL"]) as conn:
+    with psycopg.connect(
+        os.environ["SUPABASE_DB_URL"],
+        prepare_threshold=None
+    ) as conn:
         with conn.cursor() as cur:
             cur.executemany(
                 """
