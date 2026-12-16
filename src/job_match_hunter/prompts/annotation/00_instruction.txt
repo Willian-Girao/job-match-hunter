@@ -5,7 +5,10 @@ First, identify the language of the job listing.
 Second, extract all requirements listed for the position.
 
 Follow these rules:
+- Do not include requirements describing a person's personality, attitude, or other traits.
+- Include requirements indicated to be optional, "nice to have", or "plus".
 - Do not include company descriptions or job responsibilities.
+- Do not include descriptions of attitude or behavior in the work environment.
 - Extract each requirement as an exact, contiguous substring of the
   original text.
 - Do not paraphrase, summarize, or infer requirements.

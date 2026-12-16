@@ -1,5 +1,5 @@
 from job_match_hunter.data_layer import (
-    get_data_crawler,
+    get_table_data,
     create_dataset_table,
     insert_into_dataset_table
 )
@@ -14,21 +14,29 @@ from job_match_hunter.ingestion import (
 from job_match_hunter.ingestion import crawler_html_parser
 from job_match_hunter.clients import LLMClient
 from pathlib import Path
+from tqdm import tqdm
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
-# 0. Create data base table for dataset.
+# 1. Create data base table for dataset.
 
 create_dataset_table()
 
-# 1. Retrieve the raw data.
+# 2. Retrieve the raw data.
 
-df = get_data_crawler()
-idx = 47
+df = get_table_data(
+    table='job_descriptions_crawler',
+    columns='raw_html, hash'
+)
+row_count = len(df)
 
-job_listing = crawler_html_parser(html=df.loc[idx]["raw_html"])
+df_dataset = get_table_data(
+    table='requirements_dataset',
+    columns='hash'
+)
+existing_hashes = list(df_dataset["hash"]) if not df_dataset.empty else []
 
-# 2. Instantiate the LLM annotator.
+# 3. Instantiate the LLM annotator.
 
 prompt = "00_instruction.txt"
 schema = "00_instruction.json"
@@ -42,37 +50,41 @@ annotator = RequirementAnnotator(
     schema=json_to_dict(json_path=schema_path)
 )
 
-annotation = annotator.extract_requirements(
-    job_listing=job_listing
-)
+# 4. Build annotated data.
 
-print(job_listing)
+for row in tqdm(range(row_count), desc="annotating crawler data"):
+    hash = df.loc[row]["hash"]
 
-print('\n---------------------------------------\n')
+    # Saving LLM call if hash already exists.
+    if hash in existing_hashes:
+        continue
 
-print("language: ", annotation["language"])
-print("requirements: ")
-for req in annotation["requirements"]:
-    print(req)
+    # Format the raw HTML into a human-readable text.
+    job_listing = crawler_html_parser(
+        html=df.loc[row]["raw_html"]
+    )
 
-# 3. Build annotated dataset.
+    # Extracts text language and requirements list.
+    annotation = annotator.extract_requirements(
+        job_listing=job_listing
+    )
 
-print('\n---------------------------------------\n')
+    # Format requirements substrings.
+    requirements_cleaned = clean_requirements(
+        job_listing=job_listing,
+        requirements=annotation["requirements"]
+    )
 
-cleaned_reqs = clean_requirements(annotation["requirements"])
-for req in cleaned_reqs:
-    print(req)
-
-db_entries = [
-    {
-        "hash": df.loc[idx]["hash"],
-        "annotator_prompt": prompt,
-        "job_listing": job_listing,
-        "requirements": cleaned_reqs,
-        "human_verified": False
-    }
-]
-
-insert_into_dataset_table(db_entries)
-
-
+    # Save data for table insertion if language is English.
+    if annotation["language"] and annotation["language"].lower() == "english":
+        # Save data to the database.
+        db_entries = [
+            {
+                "hash": hash,
+                "annotator_prompt": prompt,
+                "job_listing": job_listing,
+                "requirements": requirements_cleaned,
+                "human_verified": False
+            }
+        ]
+        insert_into_dataset_table(db_entries=db_entries)

@@ -180,4 +180,7 @@ def crawler_html_parser(html: str) -> str:
     # Remove emojis.
     text = emoji.replace_emoji(text, replace="")
 
+    # Remove `- - ` at the beginning of a string.
+    text = re.sub(r"^\s*(?:-\s+)+", "", text)
+
     return text.strip()

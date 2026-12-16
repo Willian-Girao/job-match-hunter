@@ -30,6 +30,9 @@ class RequirementAnnotator:
             }
         ]
 
+        # TODO need to handle `messages` exceeding model's
+        #      context window.
+
         return self.client.send_request(
             messages=messages,
             schema=self.schema,

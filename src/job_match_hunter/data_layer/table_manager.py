@@ -3,8 +3,31 @@ import psycopg
 from dotenv import load_dotenv
 from .database import supabase_backend
 import pandas as pd
+from typing import Dict, List, Any
 
 load_dotenv()
+
+def get_table_data(
+        table: str,
+        columns: str
+    ) -> pd.DataFrame:
+    """Returns the data stored in a Supabase table.
+
+    Args:
+        table: The database table name.
+        clumns: A string giving the table columns to be
+            returned in the format `"column1, column2, ..."`.
+
+    Returns:
+        A pandas DataFrame containing the fetched data.
+    """
+    response = (
+        supabase_backend.table(table)
+        .select(columns)
+        .execute()
+    )
+
+    return pd.DataFrame(response.data)
 
 def create_table_4_crawler() -> None:
     """Creates the table in Supabase that holds the raw
@@ -32,7 +55,7 @@ def create_table_4_crawler() -> None:
             ALTER TABLE job_descriptions_crawler ENABLE ROW LEVEL SECURITY;
         """)
 
-def insert_into_table_crawler(db_entries):
+def insert_into_table_crawler(db_entries) -> None:
     """Inserts data gathered by the crawler into the raw
     dataset table.
 
@@ -61,18 +84,7 @@ def insert_into_table_crawler(db_entries):
 
             print(f"> {cur.rowcount} new records inserted.")
 
-def get_data_crawler():
-    """
-    """
-    response = (
-        supabase_backend.table('job_descriptions_crawler')
-        .select("raw_html, hash")
-        .execute()
-    )
-
-    return pd.DataFrame(response.data)
-
-def create_dataset_table():
+def create_dataset_table() -> None:
     """
     """
     with psycopg.connect(os.environ["SUPABASE_DB_URL"]) as conn:
@@ -92,8 +104,17 @@ def create_dataset_table():
             ALTER TABLE requirements_dataset ENABLE ROW LEVEL SECURITY;
         """)
 
-def insert_into_dataset_table(db_entries):
-    """
+def insert_into_dataset_table(
+        db_entries: List[Dict[str, Any]]
+    ) -> None:
+    """Inserts LLM-annotated and parsed crawler data into
+    the `requirements_dataset` table.
+
+    This table holds the data for the token classification task. This
+    will be used to fine-tune a model to extract requirements from a job listing.
+
+    Args:
+        db_entries: A list of dictionaries containing the data for the table's rows.
     """
     with psycopg.connect(
         os.environ["SUPABASE_DB_URL"],
@@ -115,4 +136,38 @@ def insert_into_dataset_table(db_entries):
                 db_entries,
             )
 
-            print(f"> {cur.rowcount} new records inserted.")
+            # print(f"> {cur.rowcount} new records inserted.")
+
+def validate_dataset_annotation(
+        hash: str
+) -> None:
+    with psycopg.connect(
+        os.environ["SUPABASE_DB_URL"],
+        prepare_threshold=None
+    ) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                f"""
+                UPDATE requirements_dataset
+                SET human_verified = TRUE
+                WHERE hash = %s
+                """,
+                (hash,),
+            )
+
+            if cur.rowcount == 1:
+                print(f"> Human verified hash {hash}")
+            else:
+                raise ValueError(f"No record found with hash {hash!r}.")
+
+def get_annotated_data_4_validation() -> pd.DataFrame:
+    """
+    """
+    response = (
+        supabase_backend.table("requirements_dataset")
+        .select('hash, job_listing, requirements')
+        .is_("human_verified", False)
+        .execute()
+    )
+
+    return pd.DataFrame(response.data)
