@@ -1,5 +1,6 @@
 from typing import Dict
 from job_match_hunter.clients import LLMClient
+import json
 
 class RequirementAnnotator:
     """
@@ -33,8 +34,12 @@ class RequirementAnnotator:
         # TODO need to handle `messages` exceeding model's
         #      context window.
 
-        return self.client.send_request(
+        finish_reason, content = self.client.send_request(
             messages=messages,
             schema=self.schema,
         )
 
+        if finish_reason == 'stop':
+            return json.loads(content)
+        else:
+            return None

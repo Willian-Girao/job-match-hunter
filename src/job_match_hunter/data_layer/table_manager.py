@@ -47,7 +47,8 @@ def create_table_4_crawler() -> None:
                 source TEXT NOT NULL,
                 query TEXT NOT NULL,
                 raw_html TEXT NOT NULL,
-                hash TEXT NOT NULL UNIQUE
+                hash TEXT NOT NULL UNIQUE,
+                language DEFAULT NULL
             );
         """)
 
@@ -158,6 +159,27 @@ def validate_dataset_annotation(
             if cur.rowcount == 1:
                 print(f"> Human verified hash {hash}")
             else:
+                raise ValueError(f"No record found with hash {hash!r}.")
+
+def update_language_value_crawler(
+        hash: str,
+        language: str
+) -> None:
+    with psycopg.connect(
+        os.environ["SUPABASE_DB_URL"],
+        prepare_threshold=None
+    ) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                f"""
+                UPDATE job_descriptions_crawler
+                SET language = %s
+                WHERE hash = %s
+                """,
+                (language, hash,),
+            )
+
+            if cur.rowcount != 1:
                 raise ValueError(f"No record found with hash {hash!r}.")
 
 def get_annotated_data_4_validation() -> pd.DataFrame:

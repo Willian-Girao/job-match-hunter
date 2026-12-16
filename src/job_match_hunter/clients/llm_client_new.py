@@ -88,13 +88,7 @@ class LLMClient:
                     raise
                 time.sleep(5 * (attempt + 1))
 
-        finish_reason = response.choices[0].finish_reason
-        llm_response = json.loads(response.choices[0].message.content)
-
-        if finish_reason != 'stop':
-            raise ValueError(f"LLM replied with `finish_reason` as `{finish_reason}`.")
-
-        return llm_response
+        return response.choices[0].finish_reason, response.choices[0].message.content
 
     def _get_context_limit(self) -> int:
         """Retrieves the context length size given in OpenRouter's documentation for `model_name`.

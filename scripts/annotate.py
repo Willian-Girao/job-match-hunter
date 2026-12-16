@@ -1,7 +1,8 @@
 from job_match_hunter.data_layer import (
     get_table_data,
     create_dataset_table,
-    insert_into_dataset_table
+    insert_into_dataset_table,
+    update_language_value_crawler
 )
 from job_match_hunter.annotation import (
     RequirementAnnotator,
@@ -15,6 +16,7 @@ from job_match_hunter.ingestion import crawler_html_parser
 from job_match_hunter.clients import LLMClient
 from pathlib import Path
 from tqdm import tqdm
+import re
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -26,7 +28,7 @@ create_dataset_table()
 
 df = get_table_data(
     table='job_descriptions_crawler',
-    columns='raw_html, hash'
+    columns='raw_html, hash, language'
 )
 row_count = len(df)
 
@@ -54,6 +56,12 @@ annotator = RequirementAnnotator(
 
 for row in tqdm(range(row_count), desc="annotating crawler data"):
     hash = df.loc[row]["hash"]
+    language = df.loc[row]["language"]
+
+    # Known language means entry has been sent to the annotator; this
+    # skips sending an LLM request for non-english job listings.
+    if type(language) != float:
+        continue
 
     # Saving LLM call if hash already exists.
     if hash in existing_hashes:
@@ -69,6 +77,9 @@ for row in tqdm(range(row_count), desc="annotating crawler data"):
         job_listing=job_listing
     )
 
+    if not annotation:
+        continue
+
     # Format requirements substrings.
     requirements_cleaned = clean_requirements(
         job_listing=job_listing,
@@ -76,7 +87,7 @@ for row in tqdm(range(row_count), desc="annotating crawler data"):
     )
 
     # Save data for table insertion if language is English.
-    if annotation["language"] and annotation["language"].lower() == "english":
+    if annotation["language"] and re.search(r"english", annotation["language"].split(" ")[0].lower()):
         # Save data to the database.
         db_entries = [
             {
@@ -88,3 +99,9 @@ for row in tqdm(range(row_count), desc="annotating crawler data"):
             }
         ]
         insert_into_dataset_table(db_entries=db_entries)
+
+    # Update crawler table with job listing language.
+    update_language_value_crawler(
+        language=annotation["language"].split(" ")[0].lower() if annotation["language"] else None,
+        hash=hash
+    )
