@@ -30,15 +30,17 @@ for idx in range(row_count):
         requirements=requirements
     )
 
-    show_annotations(
+    action, requirements = show_annotations(
         job_listing=job_listing,
         requirements=requirements,
         spans=reqs_spans
     )
 
-    update = input("Validate annotation (y/n)? ")
+    if action is None:
+        break
 
-    if update == "y":
-        validate_dataset_annotation(
-            hash=hash
-        )
+    validate_dataset_annotation(
+        hash=hash,
+        action=action,
+        requirements=requirements if action == "u" else None
+    )

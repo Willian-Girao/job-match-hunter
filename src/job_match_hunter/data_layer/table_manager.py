@@ -140,26 +140,55 @@ def insert_into_dataset_table(
             # print(f"> {cur.rowcount} new records inserted.")
 
 def validate_dataset_annotation(
-        hash: str
+        hash: str,
+        action: str,
+        requirements: list[str] | None = None
 ) -> None:
     with psycopg.connect(
         os.environ["SUPABASE_DB_URL"],
         prepare_threshold=None
     ) as conn:
         with conn.cursor() as cur:
-            cur.execute(
-                f"""
-                UPDATE requirements_dataset
-                SET human_verified = TRUE
-                WHERE hash = %s
-                """,
-                (hash,),
-            )
+            if action == "v":
+                cur.execute(
+                    """
+                    UPDATE requirements_dataset
+                    SET human_verified = TRUE
+                    WHERE hash = %s
+                    """,
+                    (hash,),
+                )
 
-            if cur.rowcount == 1:
-                print(f"> Human verified hash {hash}")
+            elif action == "d":
+                cur.execute(
+                    """
+                    DELETE FROM requirements_dataset
+                    WHERE hash = %s
+                    """,
+                    (hash,),
+                )
+
+            elif action == "u":
+                if requirements is None:
+                    raise ValueError("Requirements must be provided.")
+
+                cur.execute(
+                    """
+                    UPDATE requirements_dataset
+                    SET requirements = %s,
+                        human_verified = TRUE
+                    WHERE hash = %s
+                    """,
+                    (requirements, hash),
+                )
+
             else:
-                raise ValueError(f"No record found with hash {hash!r}.")
+                raise ValueError(f"Invalid action: {action!r}.")
+
+            if cur.rowcount != 1:
+                raise ValueError(f"Expected one record with hash {hash!r}.")
+
+    print(f"> Action {action!r} successful for hash {hash!r}")
 
 def update_language_value_crawler(
         hash: str,

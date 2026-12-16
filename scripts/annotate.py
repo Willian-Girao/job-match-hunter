@@ -80,14 +80,19 @@ for row in tqdm(range(row_count), desc="annotating crawler data"):
     if not annotation:
         continue
 
-    # Format requirements substrings.
-    requirements_cleaned = clean_requirements(
-        job_listing=job_listing,
-        requirements=annotation["requirements"]
-    )
+    valid_sample = annotation["language"] and \
+        re.search(r"english", annotation["language"].split(" ")[0].lower()) and \
+            annotation["requirements"] and len(annotation["requirements"]) > 2
 
-    # Save data for table insertion if language is English.
-    if annotation["language"] and re.search(r"english", annotation["language"].split(" ")[0].lower()):
+    # Preprocess and save data for table insertion if language is English.    
+    if valid_sample:
+
+        # Format requirements substrings.
+        requirements_cleaned = clean_requirements(
+            job_listing=job_listing,
+            requirements=annotation["requirements"]
+        )
+
         # Save data to the database.
         db_entries = [
             {
