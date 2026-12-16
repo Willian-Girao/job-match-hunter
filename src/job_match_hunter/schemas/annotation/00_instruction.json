@@ -1,0 +1,28 @@
+{
+  "type": "json_schema",
+  "json_schema": {
+    "name": "00_instruction",
+    "strict": true,
+    "schema": {
+      "type": "object",
+      "properties": {
+        "language": {
+          "type": ["string", "null"],
+          "description": "The language used to write the job listing, when possible; otherwise null"
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Requirements listed in the job listing."
+        }
+      },
+      "required": [
+        "language",
+        "requirements"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

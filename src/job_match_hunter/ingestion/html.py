@@ -2,6 +2,7 @@ import re
 from urllib.request import Request, urlopen
 import json
 from bs4 import BeautifulSoup, Comment
+import emoji
 
 def html_to_string(url: str, timeout: int = 30, min_len: int=500) -> str:
     """Extract HTML text, separating headings and paragraphs with blank lines.
@@ -118,6 +119,12 @@ def crawler_html_parser(html: str) -> str:
     section headings, and bullet points.
 
     Remove non-content elements and normalize excessive whitespace.
+
+    Args:
+        html: The raw html retrieved by the crawler.
+
+    Returns:
+        Extracted text.
     """
 
     soup = BeautifulSoup(html, features="html.parser")
@@ -169,5 +176,8 @@ def crawler_html_parser(html: str) -> str:
 
     # Limit consecutive newlines to two.
     text = re.sub(r"\n{3,}", "\n\n", text)
+
+    # Remove emojis.
+    text = emoji.replace_emoji(text, replace="")
 
     return text.strip()

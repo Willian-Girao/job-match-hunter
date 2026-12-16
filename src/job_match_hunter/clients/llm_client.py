@@ -111,7 +111,7 @@ class LLMClient:
                 )
                 break
             except RateLimitError:
-                if attempt == attempts:
+                if attempt+1 == attempts:
                     raise
                 time.sleep(5 * (attempt + 1))
 

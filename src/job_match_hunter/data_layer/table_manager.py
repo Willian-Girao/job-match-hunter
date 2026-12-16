@@ -1,6 +1,8 @@
 import os
 import psycopg
 from dotenv import load_dotenv
+from .database import supabase_backend
+import pandas as pd
 
 load_dotenv()
 
@@ -51,6 +53,62 @@ def insert_into_table_crawler(db_entries):
                 )
                 VALUES (
                     %(source)s, %(query)s, %(raw_html)s, %(hash)s
+                )
+                ON CONFLICT (hash) DO NOTHING;
+                """,
+                db_entries,
+            )
+
+            print(f"> {cur.rowcount} new records inserted.")
+
+def get_data_crawler():
+    """
+    """
+    response = (
+        supabase_backend.table('job_descriptions_crawler')
+        .select("raw_html, hash")
+        .execute()
+    )
+
+    return pd.DataFrame(response.data)
+
+def create_dataset_table():
+    """
+    """
+    with psycopg.connect(os.environ["SUPABASE_DB_URL"]) as conn:
+        # `IF NOT EXISTS` allows to run this repeatedly without recreating the table.
+        # Row Level Security protects the table from unauthorized API access.
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS requirements_dataset (
+                hash TEXT PRIMARY KEY REFERENCES job_descriptions_crawler(hash),
+                annotator_prompt TEXT NOT NULL,
+                job_listing TEXT NOT NULL,
+                requirements TEXT[] NOT NULL,
+                human_verified BOOLEAN NOT NULL DEFAULT FALSE
+            );
+        """)
+
+        conn.execute("""
+            ALTER TABLE requirements_dataset ENABLE ROW LEVEL SECURITY;
+        """)
+
+def insert_into_dataset_table(db_entries):
+    """
+    """
+    with psycopg.connect(
+        os.environ["SUPABASE_DB_URL"],
+        prepare_threshold=None
+    ) as conn:
+        with conn.cursor() as cur:
+            # Using the same `%(key)s` pattern regardless of the PostgreSQL data type.
+            # Psycopg automatically adapts Python types to PostgreSQL types.
+            cur.executemany(
+                """
+                INSERT INTO requirements_dataset (
+                    hash, annotator_prompt, job_listing, requirements, human_verified
+                )
+                VALUES (
+                    %(hash)s, %(annotator_prompt)s, %(job_listing)s, %(requirements)s, %(human_verified)s
                 )
                 ON CONFLICT (hash) DO NOTHING;
                 """,
