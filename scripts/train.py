@@ -5,6 +5,7 @@ from job_match_hunter.training import (
     LABEL2ID,
     ID2LABEL,
     DATASET_SEED,
+    TRAINING_SEED,
     compute_metrics
 )
 from transformers import (
@@ -13,7 +14,9 @@ from transformers import (
     DataCollatorForTokenClassification,
     AutoModelForTokenClassification,
     Trainer,
-    TrainingArguments
+    TrainingArguments,
+    EarlyStoppingCallback,
+    set_seed
 )
 from peft import (
     LoraConfig,
@@ -24,6 +27,7 @@ import torch
 import pandas as pd
 from datasets import DatasetDict
 import os
+import math
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
 
@@ -32,6 +36,11 @@ print(f"Using device: {device}")
 checkpoint = "prajjwal1/bert-tiny"
 
 print(f"Using checkpoint: {checkpoint}")
+
+config = BertConfig.from_pretrained(checkpoint)
+tokenizer = AutoTokenizer.from_pretrained(checkpoint, config=config)
+
+batch_size = 1
 
 if not os.path.exists(f"./data/requirement-extraction/{checkpoint.split('/')[-1]}"):
 
@@ -55,9 +64,6 @@ if not os.path.exists(f"./data/requirement-extraction/{checkpoint.split('/')[-1]
     print(mock_data)
 
     # 2. Create a DatasetDict from the retrieved data.
-
-    config = BertConfig.from_pretrained(checkpoint)
-    tokenizer = AutoTokenizer.from_pretrained(checkpoint, config=config)
 
     dataset = build_dataset(
         data=mock_data,
@@ -96,6 +102,10 @@ else:
 
 # 4. Configure training settings.
 
+steps_per_epoch = math.ceil(
+    len(train_test_val_dataset["train"]) / batch_size
+)
+
 data_collator = DataCollatorForTokenClassification(tokenizer=tokenizer)
 
 config.num_labels = len(LABELS_LIST)
@@ -103,6 +113,8 @@ config.label2id = LABEL2ID
 config.id2label = ID2LABEL
 config.dtype=torch.float16
 config.device_map=device
+
+set_seed(TRAINING_SEED) # for reproducible behavior to set the seed in `random`, `numpy`, ` torch`, and `transformers`.
 
 model = AutoModelForTokenClassification.from_pretrained(checkpoint, config=config, use_kernels=False)
 
@@ -120,17 +132,22 @@ model = get_peft_model(model, peft_config)
 
 training_args = TrainingArguments(
     output_dir=f"./outputs/requirement-extraction/{checkpoint.split('/')[-1]}-lora-001",
-    max_steps=2000,
-    per_device_train_batch_size=1,
+    num_train_epochs=100,
     learning_rate=5e-5,
     logging_strategy="steps",
-    logging_steps=500,
-    save_steps=1000,
+    logging_steps=20 * steps_per_epoch, # log every 10 epochs
+    save_total_limit=1, # maximum number of checkpoints retained on disk during training.
     eval_strategy="steps",
-    eval_steps=500,
+    eval_steps=20 * steps_per_epoch, # evaluate every 10 epochs
     disable_tqdm=False,
     dataloader_pin_memory=device != "cpu",
-    lr_scheduler_type="cosine"
+    lr_scheduler_type="cosine", # try `cosine` (popular for LLM fine-tuning) or `linear` (good general default) for better performance.
+    metric_for_best_model="eval_loss",
+    greater_is_better=False, # lower eval_loss means a better checkpoint.
+    load_best_model_at_end=True, # saves the best model at the end of training based on eval_loss.
+    per_device_train_batch_size=batch_size,
+    seed=TRAINING_SEED, # model initialization, dropout and general training randomness.
+    data_seed=DATASET_SEED, # controls the randomness of data sampling during training.
 )
 
 # 5. Train the model.
@@ -142,12 +159,18 @@ trainer = Trainer(
     eval_dataset=train_test_val_dataset["validation"],
     processing_class=tokenizer,
     data_collator=data_collator,
-    compute_metrics=compute_metrics
+    compute_metrics=compute_metrics,
+    callbacks=[
+        EarlyStoppingCallback(
+            early_stopping_patience=10
+        )
+    ],
 )
 
 trainer.train()
+trainer.save_model()
 
 # 6. Evaluate the model on the test set.
 
-predictions = trainer.predict(train_test_val_dataset["test"])
+predictions = trainer.predict(train_test_val_dataset["validation"])
 print(predictions.metrics)

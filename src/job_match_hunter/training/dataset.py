@@ -8,7 +8,6 @@ from transformers import AutoTokenizer
 LABELS_LIST = ["O", "B-REQ", "I-REQ"]
 LABEL2ID = {label: i for i, label in enumerate(LABELS_LIST)}
 ID2LABEL = {i: label for label, i in LABEL2ID.items()}
-DATASET_SEED = 0
 
 def _create_dataset_dict(data: pd.DataFrame = None) -> DatasetDict:
     """
