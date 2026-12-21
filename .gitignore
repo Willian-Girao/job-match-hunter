@@ -225,3 +225,4 @@ __marimo__/
 
 # Results directory for experiments
 outputs/
+data/requirement-extraction/
