@@ -4,6 +4,7 @@ from job_match_hunter.training import (
     LABELS_LIST,
     LABEL2ID,
     ID2LABEL,
+    DATASET_SEED,
     compute_metrics
 )
 from transformers import (
@@ -22,62 +23,76 @@ from peft import (
 import torch
 import pandas as pd
 from datasets import DatasetDict
+import os
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
 
 print(f"Using device: {device}")
 
-# 1. Retrieve data from the database (mocked here as a pandas DataFrame).
-
-mock_data = pd.DataFrame({
-    "job_listing": [
-        "Experience in all is not required, but a strong willingness to learn is essential.",
-        "We seek a Wireless Algorithm Engineer with a strong background in AI research to join the Huawei R&D Wireless Algorithm Lab in Stockholm.",
-        "This is a job listing without any specific requirements.",
-        "Another job listing with multiple requirements: experience in Python, knowledge of machine learning, and familiarity with cloud platforms."
-    ],
-    "requirements": [
-        ["a strong willingness to learn is essential"],
-        ["background in AI research"],
-        ["specific requirements"],
-        ["experience in Python", "knowledge of machine learning", "familiarity with cloud platforms"]
-    ],
-})
-
-print(mock_data)
-
-# 2. Create a DatasetDict from the retrieved data.
-
 checkpoint = "prajjwal1/bert-tiny"
-config = BertConfig.from_pretrained(checkpoint)
-tokenizer = AutoTokenizer.from_pretrained(checkpoint, config=config)
 
-dataset = build_dataset(
-    data=mock_data,
-    tokenizer=tokenizer
-)
+print(f"Using checkpoint: {checkpoint}")
 
-print(dataset)
+if not os.path.exists(f"./data/requirement-extraction/{checkpoint.split('/')[-1]}"):
 
-# check the tokenized dataset for correctness.
-check_tokenized_dataset(
-    tokenized_dataset=dataset,
-    tokenizer=tokenizer,
-    idx=3
-)
+    # 1. Retrieve data from the database (mocked here as a pandas DataFrame).
 
-# 3. Split the dataset into training, validation, and test sets.
+    mock_data = pd.DataFrame({
+        "job_listing": [
+            "Experience in all is not required, but a strong willingness to learn is essential.",
+            "We seek a Wireless Algorithm Engineer with a strong background in AI research to join the Huawei R&D Wireless Algorithm Lab in Stockholm.",
+            "This is a job listing without any specific requirements.",
+            "Another job listing with multiple requirements: experience in Python, knowledge of machine learning, and familiarity with cloud platforms."
+        ],
+        "requirements": [
+            ["a strong willingness to learn is essential"],
+            ["background in AI research"],
+            ["specific requirements"],
+            ["experience in Python", "knowledge of machine learning", "familiarity with cloud platforms"]
+        ],
+    })
 
-train_testval = dataset.train_test_split(test_size=0.5, shuffle=True, seed=0)
-test_val = train_testval["test"].train_test_split(test_size=0.5, shuffle=True, seed=0)
+    print(mock_data)
 
-train_test_val_dataset = DatasetDict({
-    'train': train_testval['train'],
-    'test': test_val['test'],
-    'validation': test_val['train']}
-)
+    # 2. Create a DatasetDict from the retrieved data.
 
-print(train_test_val_dataset)
+    config = BertConfig.from_pretrained(checkpoint)
+    tokenizer = AutoTokenizer.from_pretrained(checkpoint, config=config)
+
+    dataset = build_dataset(
+        data=mock_data,
+        tokenizer=tokenizer
+    )
+
+    print(dataset)
+
+    # check the tokenized dataset for correctness.
+    check_tokenized_dataset(
+        tokenized_dataset=dataset,
+        tokenizer=tokenizer,
+        idx=3
+    )
+
+    # 3. Split the dataset into training, validation, and test sets.
+
+    train_testval = dataset.train_test_split(test_size=0.5, shuffle=True, seed=DATASET_SEED)
+    test_val = train_testval["test"].train_test_split(test_size=0.5, shuffle=True, seed=DATASET_SEED)
+
+    train_test_val_dataset = DatasetDict({
+        'train': train_testval['train'],
+        'test': test_val['test'],
+        'validation': test_val['train']}
+    )
+
+    print(train_test_val_dataset)
+
+    train_test_val_dataset.save_to_disk(
+        f"./data/requirement-extraction/{checkpoint.split('/')[-1]}"
+    )
+else:
+    train_test_val_dataset = DatasetDict.load_from_disk(
+        f"./data/requirement-extraction/{checkpoint.split('/')[-1]}"
+    )
 
 # 4. Configure training settings.
 
@@ -115,6 +130,7 @@ training_args = TrainingArguments(
     eval_steps=500,
     disable_tqdm=False,
     dataloader_pin_memory=device != "cpu",
+    lr_scheduler_type="cosine"
 )
 
 # 5. Train the model.
