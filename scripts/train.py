@@ -28,21 +28,29 @@ import pandas as pd
 from datasets import DatasetDict
 import os
 import math
+from dotenv import load_dotenv
+import wandb
+
+load_dotenv()
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
 
-print(f"Using device: {device}")
+print(f"> Using device: {device}")
 
 checkpoint = "prajjwal1/bert-tiny"
 
-print(f"Using checkpoint: {checkpoint}")
+print(f"> Using checkpoint: {checkpoint}")
+
+print(f"> WANDB_API_KEY available: {bool(os.getenv('WANDB_API_KEY'))}")
+
+wandb.login()
 
 config = BertConfig.from_pretrained(checkpoint)
 tokenizer = AutoTokenizer.from_pretrained(checkpoint, config=config)
 
 batch_size = 1
 
-if not os.path.exists(f"./data/requirement-extraction/{checkpoint.split('/')[-1]}"):
+if not os.path.exists(f"./data/requirement-extraction/{checkpoint.replace('/', '-')}"):
 
     # 1. Retrieve data from the database (mocked here as a pandas DataFrame).
 
@@ -93,11 +101,12 @@ if not os.path.exists(f"./data/requirement-extraction/{checkpoint.split('/')[-1]
     print(train_test_val_dataset)
 
     train_test_val_dataset.save_to_disk(
-        f"./data/requirement-extraction/{checkpoint.split('/')[-1]}"
+        f"./data/requirement-extraction/{checkpoint.replace('/', '-')}"
     )
 else:
+    print(f"> Loading dataset from disk: ./data/requirement-extraction/{checkpoint.replace('/', '-')}")
     train_test_val_dataset = DatasetDict.load_from_disk(
-        f"./data/requirement-extraction/{checkpoint.split('/')[-1]}"
+        f"./data/requirement-extraction/{checkpoint.replace('/', '-')}"
     )
 
 # 4. Configure training settings.
@@ -130,15 +139,18 @@ peft_config = LoraConfig(
 
 model = get_peft_model(model, peft_config)
 
+# initialize Weights & Biases for experiment tracking.
+wandb.init(project=f"{checkpoint.replace('/', '-')}-fine-tuning", name=f"{checkpoint.replace('/', '-')}-lora-001")
+
 training_args = TrainingArguments(
-    output_dir=f"./outputs/requirement-extraction/{checkpoint.split('/')[-1]}-lora-001",
+    output_dir=f"./outputs/requirement-extraction/{checkpoint.replace('/', '-')}-lora-001",
     num_train_epochs=100,
     learning_rate=5e-5,
     logging_strategy="steps",
-    logging_steps=20 * steps_per_epoch, # log every 10 epochs
+    logging_steps=10 * steps_per_epoch, # log every 10 epochs
     save_total_limit=1, # maximum number of checkpoints retained on disk during training.
     eval_strategy="steps",
-    eval_steps=20 * steps_per_epoch, # evaluate every 10 epochs
+    eval_steps=10 * steps_per_epoch, # evaluate every 10 epochs
     disable_tqdm=False,
     dataloader_pin_memory=device != "cpu",
     lr_scheduler_type="cosine", # try `cosine` (popular for LLM fine-tuning) or `linear` (good general default) for better performance.
@@ -148,6 +160,7 @@ training_args = TrainingArguments(
     per_device_train_batch_size=batch_size,
     seed=TRAINING_SEED, # model initialization, dropout and general training randomness.
     data_seed=DATASET_SEED, # controls the randomness of data sampling during training.
+    report_to="wandb",  # send logs to Weights & Biases
 )
 
 # 5. Train the model.

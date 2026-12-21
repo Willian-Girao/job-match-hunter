@@ -1,0 +1,17 @@
+{
+  "os": "Windows-11-10.0.26200-SP0",
+  "python": "CPython 3.14.11",
+  "startedAt": "2026-12-21T12:53:56.146330Z",
+  "program": "C:\\Users\\willian\\Documents\\GitHub\\job-match-hunter\\scripts\\train.py",
+  "codePath": "scripts\\train.py",
+  "codePathLocal": "scripts\\train.py",
+  "git": {
+    "remote": "https://github.com/Willian-Girao/job-match-hunter.git",
+    "commit": "4ed3623674defbbe0c2e1bfb17155e4f09907d96"
+  },
+  "email": "wsoaresgirao@gmail.com",
+  "root": "C:\\Users\\willian\\Documents\\GitHub\\job-match-hunter",
+  "host": "LAPTOP-BK537564",
+  "executable": "C:\\Users\\willian\\Documents\\GitHub\\job-match-hunter\\.venv\\Scripts\\python.exe",
+  "writerId": "01a298aa-6f47-768b-baae-a6061b00f5c2"
+}

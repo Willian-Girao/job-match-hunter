@@ -1,0 +1,44 @@
+{
+  "os": "Windows-11-10.0.26200-SP0",
+  "python": "CPython 3.14.11",
+  "startedAt": "2026-12-21T12:55:27.803214Z",
+  "program": "C:\\Users\\willian\\Documents\\GitHub\\job-match-hunter\\scripts\\train.py",
+  "codePath": "scripts\\train.py",
+  "codePathLocal": "scripts\\train.py",
+  "git": {
+    "remote": "https://github.com/Willian-Girao/job-match-hunter.git",
+    "commit": "4ed3623674defbbe0c2e1bfb17155e4f09907d96"
+  },
+  "email": "wsoaresgirao@gmail.com",
+  "root": "C:\\Users\\willian\\Documents\\GitHub\\job-match-hunter",
+  "host": "LAPTOP-BK537564",
+  "executable": "C:\\Users\\willian\\Documents\\GitHub\\job-match-hunter\\.venv\\Scripts\\python.exe",
+  "cpu_count": 4,
+  "cpu_count_logical": 8,
+  "gpu": "NVIDIA GeForce MX330",
+  "gpu_count": 1,
+  "disk": {
+    "/": {
+      "total": "510913409024",
+      "used": "126326771712"
+    }
+  },
+  "memory": {
+    "total": "8356814848"
+  },
+  "cpu": {
+    "model": "Intel(R) Core(TM) i5-1035G1 CPU @ 1.00GHz"
+  },
+  "gpu_nvidia": [
+    {
+      "name": "NVIDIA GeForce MX330",
+      "memoryTotal": "2147483648",
+      "cudaCores": 384,
+      "architecture": "Pascal",
+      "uuid": "GPU-8b09fe90-8c1a-7aae-886f-570020cca521",
+      "pciBusId": "00000000:02:00.0"
+    }
+  ],
+  "cudaVersion": "11.7",
+  "writerId": "01a298ab-d54a-7e91-9015-5e9e68fd8fbc"
+}
