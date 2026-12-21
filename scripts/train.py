@@ -144,7 +144,7 @@ wandb.init(project=f"{checkpoint.replace('/', '-')}-fine-tuning", name=f"{checkp
 
 training_args = TrainingArguments(
     output_dir=f"./outputs/requirement-extraction/{checkpoint.replace('/', '-')}-lora-001",
-    num_train_epochs=100,
+    num_train_epochs=1000,
     learning_rate=5e-5,
     logging_strategy="steps",
     logging_steps=10 * steps_per_epoch, # log every 10 epochs
