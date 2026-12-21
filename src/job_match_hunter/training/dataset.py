@@ -6,9 +6,8 @@ import pandas as pd
 from transformers import AutoTokenizer
 
 LABELS_LIST = ["O", "B-REQ", "I-REQ"]
-
-label2id = {label: i for i, label in enumerate(LABELS_LIST)}
-id2label = {i: label for label, i in label2id.items()}
+LABEL2ID = {label: i for i, label in enumerate(LABELS_LIST)}
+ID2LABEL = {i: label for label, i in LABEL2ID.items()}
 
 def _create_dataset_dict(data: pd.DataFrame = None) -> DatasetDict:
     """
@@ -75,7 +74,7 @@ def _tokenize_and_align_labels(examples, tokenizer):
         # O for ordinary tokens; -100 for special tokens.
         # -100  for special tokens so they’re ignored by the PyTorch loss function (see CrossEntropyLoss).
         labels = [
-            -100 if token_start == token_end else label2id["O"]
+            -100 if token_start == token_end else LABEL2ID["O"]
             for token_start, token_end in offsets
         ]
 
@@ -92,10 +91,10 @@ def _tokenize_and_align_labels(examples, tokenizer):
 
                 if overlaps:
                     if first_token_in_span:
-                        labels[i] = label2id["B-REQ"]
+                        labels[i] = LABEL2ID["B-REQ"]
                         first_token_in_span = False
                     else:
-                        labels[i] = label2id["I-REQ"]
+                        labels[i] = LABEL2ID["I-REQ"]
 
         batch_labels.append(labels)
 
@@ -136,4 +135,12 @@ def check_tokenized_dataset(tokenized_dataset: DatasetDict, tokenizer: AutoToken
         line2 += full_label + " " * (max_length - len(full_label) + 1)
 
     print(line1)
-    print(line2)
+    print(line2, "\n")
+
+    print("Lengths of input_ids, token_type_ids, attention_mask, and labels:")
+    print(
+        len(tokenized_dataset[idx]["input_ids"]),
+        len(tokenized_dataset[idx]["token_type_ids"]),
+        len(tokenized_dataset[idx]["attention_mask"]),
+        len(tokenized_dataset[idx]["labels"])
+    )
